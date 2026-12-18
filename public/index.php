@@ -10,6 +10,8 @@ use Bungalows\DemandeValidation;
 use Bungalows\SejourSaison;
 use Bungalows\RemiseTaxeAcompte;
 use Bungalows\Annulation;
+use Bungalows\Disponibilite;
+use Bungalows\ReservationSure;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -75,33 +77,11 @@ Flight::route('POST /devis', function (): void {
         $minimum = SejourSaison::minimumNuits($demande['arrivee'], $demande['depart']);
 
         if ($nombreNuits < $minimum) {
-            $erreurs[] = 'Séjour minimal non respecté : ' . $minimum . ' nuits minimum.';
-        } else {
-            $resultat['lignes'][] = ['État', 'Demande acceptable'];
+            $erreurs[] = 'Séjour trop court : ' . $minimum . ' nuits minimum pour cette période.';
         }
-
-        $saisons = SejourSaison::compterSaisons($demande['arrivee'], $demande['depart']);
-        $resultat['lignes'][] = ['Séjour minimal', $minimum . ' nuit(s)'];
-        $resultat['lignes'][] = ['Nuits haute saison', $saisons['haute'] . ' nuit(s)'];
-        $resultat['lignes'][] = ['Nuits moyenne saison', $saisons['moyenne'] . ' nuit(s)'];
-        $resultat['lignes'][] = ['Nuits basse saison', $saisons['basse'] . ' nuit(s)'];
     }
 
-    $resultat['erreurs'] = $erreurs;
-
-    page([
-        'jour' => $jour,
-        'saisie' => $demande,
-        'resultat' => $resultat,
-    ]);
-});
-
-Flight::route('POST /annuler/@id', function ($id): void {
-    $jour = jourDuFormulaire();
-    $db = Base::ouvrir();
-    $resultat = Annulation::annuler($db, (int) $id, $jour);
-
-    if (isset($resultat['erreur'])) {
+    if ($erreurs !== []) {
         page([
             'message' => ['type' => 'erreur', 'texte' => $resultat['erreur']],
             'jour' => $jour,
@@ -120,6 +100,49 @@ Flight::route('POST /annuler/@id', function ($id): void {
                 . $calcul['reste_du'] . ' Ar.',
         ],
         'jour' => $jour,
+    ]);
+});
+
+Flight::route('POST /reserver', function (): void {
+    $demande = demande();
+    $jour = jourDuFormulaire();
+    $db = Base::ouvrir();
+
+    $reservation = ReservationSure::reserver($demande, $jour, $db);
+
+    if (!$reservation['ok']) {
+        page([
+            'jour' => $jour,
+            'saisie' => $demande,
+            'resultat' => ['erreurs' => $reservation['erreurs'], 'lignes' => [], 'detail' => [], 'reservable' => false],
+            'message' => ['type' => 'erreur', 'texte' => 'Réservation refusée'],
+        ]);
+        return;
+    }
+
+    $devis = $reservation['devis'];
+    $texteRemise = $devis['remise_pourcentage'] === 0
+        ? 'aucune'
+        : $devis['remise_type'] . ' ' . $devis['remise_pourcentage'] . ' % : ' . number_format($devis['remise'], 0, ',', ' ') . ' Ar';
+
+    page([
+        'jour' => $jour,
+        'saisie' => $demande,
+        'resultat' => [
+            'erreurs' => [],
+            'lignes' => [
+                ['Nombre de nuits', $devis['nombre_nuits']],
+                ['Sous-total', $devis['sous_total']],
+                ['Remise', $texteRemise],
+                ['Net', $devis['net']],
+                ['Taxe de séjour', $devis['taxe']],
+                ['Total', $devis['total']],
+                ['Acompte versé', $devis['acompte']],
+            ],
+            'detail' => $devis['detail'],
+            'reservable' => false,
+        ],
+        'message' => ['type' => 'ok', 'texte' => 'Réservation acceptée, numéro ' . $reservation['id']],
     ]);
 });
 
