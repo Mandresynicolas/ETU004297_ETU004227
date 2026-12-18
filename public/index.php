@@ -63,27 +63,39 @@ Flight::route('POST /devis', function (): void {
     $db = Base::ouvrir();
 
     $erreurs = DemandeValidation::valider($demande, $jour, $db);
+    $resultat = [
+        'erreurs' => $erreurs,
+        'lignes' => [],
+        'detail' => [],
+        'reservable' => false,
+    ];
 
-    // R2 ne s'applique qu'après les validations R1, R3 et R4.
     if ($erreurs === []) {
-        $resultat['lignes'] = [['État', 'Demande acceptable']];
+        $nombreNuits = count(Dates::nuits($demande['arrivee'], $demande['depart']));
+        $minimum = SejourSaison::minimumNuits($demande['arrivee'], $demande['depart']);
+
+        if ($nombreNuits < $minimum) {
+            $erreurs[] = 'Séjour minimal non respecté : ' . $minimum . ' nuits minimum.';
+        } else {
+            $resultat['lignes'][] = ['État', 'Demande acceptable'];
+        }
+
+        $saisons = SejourSaison::compterSaisons($demande['arrivee'], $demande['depart']);
+        $resultat['lignes'][] = ['Séjour minimal', $minimum . ' nuit(s)'];
+        $resultat['lignes'][] = ['Nuits haute saison', $saisons['haute'] . ' nuit(s)'];
+        $resultat['lignes'][] = ['Nuits moyenne saison', $saisons['moyenne'] . ' nuit(s)'];
+        $resultat['lignes'][] = ['Nuits basse saison', $saisons['basse'] . ' nuit(s)'];
     }
+
     $resultat['erreurs'] = $erreurs;
 
     page([
         'jour' => $jour,
         'saisie' => $demande,
-        'resultat' => [
-            'erreurs' => [],
-            'lignes' => [['Nombre de nuits', count(Bungalows\Dates::nuits($demande['arrivee'], $demande['depart']))]],
-            'detail' => [],
-            'reservable' => false,
-        ],
-        'message' => ['type' => 'ok', 'texte' => 'Demande acceptable'],
+        'resultat' => $resultat,
     ]);
 });
 
-<<<<<<<<< Temporary merge branch 1
 Flight::route('POST /annuler/@id', function ($id): void {
     $jour = jourDuFormulaire();
     $db = Base::ouvrir();
@@ -110,11 +122,5 @@ Flight::route('POST /annuler/@id', function ($id): void {
         'jour' => $jour,
     ]);
 });
-=========
-// À AJOUTER PAR VOUS (voir tp-etudiant.md) :
-//   POST /devis          calcule et affiche le devis, ou les refus
-//   POST /reserver       enregistre la réservation
-//   POST /annuler/@id    annule une réservation
->>>>>>>>> Temporary merge branch 2
 
 Flight::start();
