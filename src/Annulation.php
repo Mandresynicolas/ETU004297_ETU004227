@@ -10,14 +10,18 @@ final class Annulation
     public static function pourcentagePenalite(string $dateAnnulation, string $arrivee): int
     {
         $joursAvant = Dates::ecartJours($dateAnnulation, $arrivee);
+        $hauteSaison = SejourSaison::coefficientPourDate($arrivee) === 150;
+        $seuilZero = $hauteSaison ? 28 : 14;
+        $seuilTrente = $hauteSaison ? 14 : 7;
+        $seuilSoixanteDix = $hauteSaison ? 4 : 2;
 
-        if ($joursAvant >= 14) {
+        if ($joursAvant >= $seuilZero) {
             return 0;
         }
-        if ($joursAvant >= 7) {
+        if ($joursAvant >= $seuilTrente) {
             return 30;
         }
-        if ($joursAvant >= 2) {
+        if ($joursAvant >= $seuilSoixanteDix) {
             return 70;
         }
         return 100;
