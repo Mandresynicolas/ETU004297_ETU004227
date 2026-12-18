@@ -5,7 +5,9 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\Dates;
 use Bungalows\DemandeValidation;
+use Bungalows\SejourSaison;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -67,8 +69,22 @@ Flight::route('POST /devis', function (): void {
     ];
 
     if ($erreurs === []) {
-        $resultat['lignes'] = [['État', 'Demande acceptable']];
+        $nombreNuits = count(Dates::nuits($demande['arrivee'], $demande['depart']));
+        $minimum = SejourSaison::minimumNuits($demande['arrivee'], $demande['depart']);
+
+        if ($nombreNuits < $minimum) {
+            $erreurs[] = 'Séjour minimal non respecté : ' . $minimum . ' nuits minimum.';
+        } else {
+            $resultat['lignes'][] = ['État', 'Demande acceptable'];
+        }
+
+        $saisons = SejourSaison::compterSaisons($demande['arrivee'], $demande['depart']);
+        $resultat['lignes'][] = ['Séjour minimal', $minimum . ' nuit(s)'];
+        $resultat['lignes'][] = ['Nuits haute saison', $saisons['haute'] . ' nuit(s)'];
+        $resultat['lignes'][] = ['Nuits moyenne saison', $saisons['moyenne'] . ' nuit(s)'];
+        $resultat['lignes'][] = ['Nuits basse saison', $saisons['basse'] . ' nuit(s)'];
     }
+    $resultat['erreurs'] = $erreurs;
 
     page([
         'saisie' => $demande,
