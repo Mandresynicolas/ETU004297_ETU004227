@@ -62,61 +62,23 @@ Flight::route('POST /devis', function (): void {
     $db = Base::ouvrir();
 
     $erreurs = DemandeValidation::valider($demande, $jour, $db);
-    $resultat = [
-        'erreurs' => $erreurs,
-        'lignes' => [],
-        'detail' => [],
-        'reservable' => false,
-    ];
 
+    // R2 ne s'applique qu'après les validations R1, R3 et R4.
     if ($erreurs === []) {
-        $nombreNuits = count(Dates::nuits($demande['arrivee'], $demande['depart']));
-        $minimum = SejourSaison::minimumNuits($demande['arrivee'], $demande['depart']);
-
-        if ($nombreNuits < $minimum) {
-            $erreurs[] = 'Séjour minimal non respecté : ' . $minimum . ' nuits minimum.';
-        } else {
-            $resultat['lignes'][] = ['État', 'Demande acceptable'];
-        }
-
-        $saisons = SejourSaison::compterSaisons($demande['arrivee'], $demande['depart']);
-        $resultat['lignes'][] = ['Séjour minimal', $minimum . ' nuit(s)'];
-        $resultat['lignes'][] = ['Nuits haute saison', $saisons['haute'] . ' nuit(s)'];
-        $resultat['lignes'][] = ['Nuits moyenne saison', $saisons['moyenne'] . ' nuit(s)'];
-        $resultat['lignes'][] = ['Nuits basse saison', $saisons['basse'] . ' nuit(s)'];
+        $resultat['lignes'] = [['État', 'Demande acceptable']];
     }
     $resultat['erreurs'] = $erreurs;
 
     page([
-        'saisie' => $demande,
-        'resultat' => $resultat,
-    ]);
-});
-
-Flight::route('POST /annuler/@id', function ($id): void {
-    $jour = jourDuFormulaire();
-    $db = Base::ouvrir();
-    $resultat = Annulation::annuler($db, (int) $id, $jour);
-
-    if (isset($resultat['erreur'])) {
-        page([
-            'message' => ['type' => 'erreur', 'texte' => $resultat['erreur']],
-            'jour' => $jour,
-        ]);
-        return;
-    }
-
-    $calcul = $resultat['calcul'];
-    page([
-        'message' => [
-            'type' => 'ok',
-            'texte' => 'Réservation annulée : pénalité '
-                . $calcul['pourcentage'] . '% ('
-                . $calcul['penalite'] . ' Ar), remboursement '
-                . $calcul['remboursement'] . ' Ar, reste dû '
-                . $calcul['reste_du'] . ' Ar.',
-        ],
         'jour' => $jour,
+        'saisie' => $demande,
+        'resultat' => [
+            'erreurs' => [],
+            'lignes' => [['Nombre de nuits', count(Bungalows\Dates::nuits($demande['arrivee'], $demande['depart']))]],
+            'detail' => [],
+            'reservable' => false,
+        ],
+        'message' => ['type' => 'ok', 'texte' => 'Demande acceptable'],
     ]);
 });
 

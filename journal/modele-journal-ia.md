@@ -1,8 +1,8 @@
 # Journal d'usage de l'IA individuel
 
-**Nom et prénom :** RABETOKOTANY ANDRIAMAMPANDRY JEMISON ERIC
-**Numéro étudiant :** ETU4297
-**Binôme avec :** HAJAHARIMANANA MANDRESY NICOLAS (ETU4227)
+**Nom et prénom :** NOM Prénom
+**Numéro étudiant :** ETU0000
+**Binôme avec :** NOM Prénom (ETU0000)
 
 ## Règle
 
