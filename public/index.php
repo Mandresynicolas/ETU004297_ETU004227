@@ -8,6 +8,7 @@ use Bungalows\Base;
 use Bungalows\Dates;
 use Bungalows\DemandeValidation;
 use Bungalows\SejourSaison;
+use Bungalows\Annulation;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -89,6 +90,33 @@ Flight::route('POST /devis', function (): void {
     page([
         'saisie' => $demande,
         'resultat' => $resultat,
+    ]);
+});
+
+Flight::route('POST /annuler/@id', function ($id): void {
+    $jour = jourDuFormulaire();
+    $db = Base::ouvrir();
+    $resultat = Annulation::annuler($db, (int) $id, $jour);
+
+    if (isset($resultat['erreur'])) {
+        page([
+            'message' => ['type' => 'erreur', 'texte' => $resultat['erreur']],
+            'jour' => $jour,
+        ]);
+        return;
+    }
+
+    $calcul = $resultat['calcul'];
+    page([
+        'message' => [
+            'type' => 'ok',
+            'texte' => 'Réservation annulée : pénalité '
+                . $calcul['pourcentage'] . '% ('
+                . $calcul['penalite'] . ' Ar), remboursement '
+                . $calcul['remboursement'] . ' Ar, reste dû '
+                . $calcul['reste_du'] . ' Ar.',
+        ],
+        'jour' => $jour,
     ]);
 });
 
