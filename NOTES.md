@@ -9,7 +9,7 @@
 |---|---|---|
 | 1 | R1, R3, R4 | Non réalisé |
 | 2 | R5, R7 | R8 à R12 non réalisés |
-| 3 | R13, R14 | R15 non réalisé |
+| 3 | R13 | R14 à R15 non réalisés |
 
 ## Architecture choisie
 
