@@ -1,19 +1,21 @@
 # Notes du binôme
 
-**Binôme :** Prénom NOM (A) et Prénom NOM (B)
-**Groupe / classe :**
+**Binôme :** ERIC ANDRIAMAMPANDRY RABETOKOTANY  et NICOLAS MANDRESY HAJAHARIMANANA
+**Groupe B / classe :** P18
 
 ## Répartition du travail
 
 | Niveau | Personne A | Personne B |
 |---|---|---|
-| 1 | | |
+| 1 | R1, R3, R4 | Non réalisé |
 | 2 | | |
 | 3 | | |
 
 ## Architecture choisie
 
 Classes créées dans `src/` et rôle de chacune (une ligne par classe).
+
+- `DemandeValidation.php` : validation des règles R1, R3 et R4.
 
 ## Cas limites repérés (au moins 5)
 
