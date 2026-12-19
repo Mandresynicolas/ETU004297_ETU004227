@@ -8,6 +8,8 @@ use Bungalows\Base;
 use Bungalows\Dates;
 use Bungalows\DemandeValidation;
 use Bungalows\SejourSaison;
+use Bungalows\RemiseTaxeAcompte;
+use Bungalows\Annulation;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -62,28 +64,51 @@ Flight::route('POST /devis', function (): void {
 
     $erreurs = DemandeValidation::valider($demande, $jour, $db);
 
-    // R2 ne s'applique qu'après les validations R1, R3 et R4.
     if ($erreurs === []) {
-        $resultat['lignes'] = [['État', 'Demande acceptable']];
+        $nombreNuits = count(Dates::nuits($demande['arrivee'], $demande['depart']));
+        $minimum = SejourSaison::minimumNuits($demande['arrivee'], $demande['depart']);
+        if ($nombreNuits < $minimum) {
+            $erreurs[] = 'Séjour trop court : ' . $minimum . ' nuits minimum pour cette période.';
+        }
     }
-    $resultat['erreurs'] = $erreurs;
+
+    if ($erreurs !== []) {
+        page([
+            'jour' => $jour,
+            'saisie' => $demande,
+            'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => [], 'reservable' => false],
+            'message' => ['type' => 'erreur', 'texte' => 'Demande refusée'],
+        ]);
+        return;
+    }
+
+    $devis = RemiseTaxeAcompte::devis($demande, $jour, $db);
+
+    $texteRemise = $devis['remise_pourcentage'] === 0
+        ? 'aucune'
+        : $devis['remise_type'] . ' ' . $devis['remise_pourcentage'] . ' % : ' . number_format($devis['remise'], 0, ',', ' ') . ' Ar';
+
+    $lignes = [
+        ['Nombre de nuits', $devis['nombre_nuits']],
+        ['Sous-total', $devis['sous_total']],
+        ['Remise', $texteRemise],
+        ['Net', $devis['net']],
+        ['Taxe de séjour', $devis['taxe']],
+        ['Total', $devis['total']],
+        ['Acompte', $devis['acompte']],
+    ];
 
     page([
         'jour' => $jour,
         'saisie' => $demande,
         'resultat' => [
             'erreurs' => [],
-            'lignes' => [['Nombre de nuits', count(Bungalows\Dates::nuits($demande['arrivee'], $demande['depart']))]],
-            'detail' => [],
-            'reservable' => false,
+            'lignes' => $lignes,
+            'detail' => $devis['detail'],
+            'reservable' => true,
         ],
         'message' => ['type' => 'ok', 'texte' => 'Demande acceptable'],
     ]);
 });
-
-// À AJOUTER PAR VOUS (voir tp-etudiant.md) :
-//   POST /devis          calcule et affiche le devis, ou les refus
-//   POST /reserver       enregistre la réservation
-//   POST /annuler/@id    annule une réservation
 
 Flight::start();
