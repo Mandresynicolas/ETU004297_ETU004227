@@ -10,6 +10,8 @@ use Bungalows\DemandeValidation;
 use Bungalows\SejourSaison;
 use Bungalows\RemiseTaxeAcompte;
 use Bungalows\Annulation;
+use Bungalows\Disponibilite;
+use Bungalows\ReservationSure;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -70,6 +72,22 @@ Flight::route('POST /devis', function (): void {
         if ($nombreNuits < $minimum) {
             $erreurs[] = 'Séjour trop court : ' . $minimum . ' nuits minimum pour cette période.';
         }
+
+        $conflit = Disponibilite::verifier(
+            $db,
+            (int) $demande['id_bungalow'],
+            (string) $demande['arrivee'],
+            (string) $demande['depart']
+        );
+        if ($conflit['count'] > 0) {
+            if ($conflit['type'] === 'fermeture') {
+                $erreurs[] = 'Le bungalow est fermé pendant cette période.';
+            } elseif ($conflit['nom'] !== null) {
+                $erreurs[] = 'Le bungalow est occupé (séjour de ' . $conflit['nom'] . ').';
+            } else {
+                $erreurs[] = 'Le bungalow est occupé pour cette période.';
+            }
+        }
     }
 
     if ($erreurs !== []) {
@@ -108,6 +126,49 @@ Flight::route('POST /devis', function (): void {
             'reservable' => true,
         ],
         'message' => ['type' => 'ok', 'texte' => 'Demande acceptable'],
+    ]);
+});
+
+Flight::route('POST /reserver', function (): void {
+    $demande = demande();
+    $jour = jourDuFormulaire();
+    $db = Base::ouvrir();
+
+    $reservation = ReservationSure::reserver($demande, $jour, $db);
+
+    if (!$reservation['ok']) {
+        page([
+            'jour' => $jour,
+            'saisie' => $demande,
+            'resultat' => ['erreurs' => $reservation['erreurs'], 'lignes' => [], 'detail' => [], 'reservable' => false],
+            'message' => ['type' => 'erreur', 'texte' => 'Réservation refusée'],
+        ]);
+        return;
+    }
+
+    $devis = $reservation['devis'];
+    $texteRemise = $devis['remise_pourcentage'] === 0
+        ? 'aucune'
+        : $devis['remise_type'] . ' ' . $devis['remise_pourcentage'] . ' % : ' . number_format($devis['remise'], 0, ',', ' ') . ' Ar';
+
+    page([
+        'jour' => $jour,
+        'saisie' => $demande,
+        'resultat' => [
+            'erreurs' => [],
+            'lignes' => [
+                ['Nombre de nuits', $devis['nombre_nuits']],
+                ['Sous-total', $devis['sous_total']],
+                ['Remise', $texteRemise],
+                ['Net', $devis['net']],
+                ['Taxe de séjour', $devis['taxe']],
+                ['Total', $devis['total']],
+                ['Acompte versé', $devis['acompte']],
+            ],
+            'detail' => $devis['detail'],
+            'reservable' => false,
+        ],
+        'message' => ['type' => 'ok', 'texte' => 'Réservation acceptée, numéro ' . $reservation['id']],
     ]);
 });
 
