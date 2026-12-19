@@ -5,7 +5,9 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\Dates;
 use Bungalows\DemandeValidation;
+use Bungalows\SejourSaison;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -62,30 +64,9 @@ Flight::route('POST /devis', function (): void {
 
     // R2 ne s'applique qu'après les validations R1, R3 et R4.
     if ($erreurs === []) {
-        $conflit = Bungalows\Disponibilite::verifier(
-            $db,
-            $demande['id_bungalow'],
-            $demande['arrivee'],
-            $demande['depart']
-        );
-
-        if ($conflit['count'] > 0) {
-            if ($conflit['type'] === 'reservation' && $conflit['nom'] !== null) {
-                $erreurs[] = 'Refus : bungalow occupé (séjour de ' . $conflit['nom'] . ').';
-            } else {
-                $erreurs[] = 'Refus : bungalow occupé (période de fermeture).';
-            }
-        }
+        $resultat['lignes'] = [['État', 'Demande acceptable']];
     }
-
-    if ($erreurs !== []) {
-        page([
-            'jour' => $jour,
-            'saisie' => $demande,
-            'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => [], 'reservable' => false],
-        ]);
-        return;
-    }
+    $resultat['erreurs'] = $erreurs;
 
     page([
         'jour' => $jour,

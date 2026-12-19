@@ -8,7 +8,7 @@
 | Niveau | Personne A | Personne B |
 |---|---|---|
 | 1 | R1, R3, R4 | Non réalisé |
-| 2 | | |
+| 2 | R5, R7 | R8 à R12 non réalisés |
 | 3 | | |
 
 ## Architecture choisie
@@ -16,6 +16,7 @@
 Classes créées dans `src/` et rôle de chacune (une ligne par classe).
 
 - `DemandeValidation.php` : validation des règles R1, R3 et R4.
+- `SejourSaison.php` : coefficients saisonniers R5 et séjour minimal R7.
 
 ## Cas limites repérés (au moins 5)
 
