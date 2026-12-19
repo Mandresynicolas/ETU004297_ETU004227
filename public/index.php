@@ -59,21 +59,50 @@ Flight::route('POST /devis', function (): void {
     $db = Base::ouvrir();
 
     $erreurs = DemandeValidation::valider($demande, $jour, $db);
-    $resultat = [
-        'erreurs' => $erreurs,
-        'lignes' => [],
-        'detail' => [],
-        'reservable' => false,
-    ];
 
+    // R2 ne s'applique qu'après les validations R1, R3 et R4.
     if ($erreurs === []) {
-        $resultat['lignes'] = [['État', 'Demande acceptable']];
+        $conflit = Bungalows\Disponibilite::verifier(
+            $db,
+            $demande['id_bungalow'],
+            $demande['arrivee'],
+            $demande['depart']
+        );
+
+        if ($conflit['count'] > 0) {
+            if ($conflit['type'] === 'reservation' && $conflit['nom'] !== null) {
+                $erreurs[] = 'Refus : bungalow occupé (séjour de ' . $conflit['nom'] . ').';
+            } else {
+                $erreurs[] = 'Refus : bungalow occupé (période de fermeture).';
+            }
+        }
+    }
+
+    if ($erreurs !== []) {
+        page([
+            'jour' => $jour,
+            'saisie' => $demande,
+            'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => [], 'reservable' => false],
+        ]);
+        return;
     }
 
     page([
+        'jour' => $jour,
         'saisie' => $demande,
-        'resultat' => $resultat,
+        'resultat' => [
+            'erreurs' => [],
+            'lignes' => [['Nombre de nuits', count(Bungalows\Dates::nuits($demande['arrivee'], $demande['depart']))]],
+            'detail' => [],
+            'reservable' => false,
+        ],
+        'message' => ['type' => 'ok', 'texte' => 'Demande acceptable'],
     ]);
 });
+
+// À AJOUTER PAR VOUS (voir tp-etudiant.md) :
+//   POST /devis          calcule et affiche le devis, ou les refus
+//   POST /reserver       enregistre la réservation
+//   POST /annuler/@id    annule une réservation
 
 Flight::start();
